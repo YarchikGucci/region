@@ -122,3 +122,83 @@ ul.custom small { color: #6b7385; }
   input.num { width: 76px; }
   .row { flex-wrap: wrap; }
 }
+
+/* ===== Вкладки ===== */
+.tabs { display: flex; gap: 6px; margin-top: -8px; margin-bottom: 14px; }
+.tab {
+  background: #e6ebf3; border: 1px solid #d5dce8; color: #33405a; font-weight: 600;
+  padding: 10px 16px; border-radius: 10px;
+}
+.tab.active { background: #fff; color: #1f4e8c; border-color: #2f7dd1; box-shadow: 0 2px 6px rgba(31,78,140,.15); }
+
+/* ===== Значки категорий ===== */
+.cat {
+  --c: #8a94a6;
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .04em;
+  background: var(--c); color: #fff; border: 1.5px solid var(--c); line-height: 1.5; vertical-align: middle;
+}
+.cat.plain { background: #fff; color: #1d2433; border-color: #1d2433; }
+.cat.nocat { background: transparent; color: #8a94a6; border: 1.5px dashed #c3cad6; font-weight: 600; letter-spacing: 0; }
+
+/* Подсветка предпросмотра под категорию */
+.preview.catc, .preview.catplain, .preview.catnone {
+  border-radius: 10px; padding: 10px 12px; margin: 4px 0; border-left: 5px solid;
+}
+.preview.catc { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, #fff); }
+.preview.catplain { border: 1.5px solid #1d2433; border-left-width: 5px; background: #fff; }
+.preview.catnone { border-color: #c3cad6; background: #f7f9fc; }
+.preview .cat { font-size: 13px; padding: 3px 11px; margin-right: 4px; }
+
+.sg small { display: inline-flex; gap: 6px; align-items: center; }
+button.opt .cat { margin-left: 4px; }
+.rocat { min-width: 0; }
+
+/* Список статистики */
+details.reg.catc { border-left: 5px solid var(--c); }
+details.reg.catplain { border-left: 5px solid #1d2433; }
+details.reg summary .cat { margin-right: 4px; }
+
+.cattotals { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.ctot { display: inline-flex; align-items: center; gap: 8px; background: #f7f9fc; border-color: #e0e6ef; padding: 6px 10px; }
+.ctot.on { background: #eef5ff; border-color: #2f7dd1; box-shadow: 0 0 0 2px #cfe2fa; }
+.ctot small { color: #6b7385; }
+
+/* ===== Вкладка «Категории» ===== */
+.catgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.catgrid .catblock { margin-bottom: 0; }
+.catblock { border-top: 5px solid var(--c, #c3cad6); display: flex; flex-direction: column; gap: 10px; }
+.catblock.plain { border: 1.5px solid #1d2433; border-top-width: 5px; }
+.catblock.nonecat { border-top: 5px dashed #c3cad6; }
+.catblock header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.catblock header .cat { font-size: 14px; padding: 4px 12px; }
+.catblock header .muted { font-size: 13px; flex: 1; }
+.csum { font-weight: 700; font-variant-numeric: tabular-nums; }
+.catblock select { width: 100%; color: #4a5468; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c, #8a94a6) 11%, #fff); border: 1px solid color-mix(in srgb, var(--c, #8a94a6) 35%, #fff);
+  font-size: 13.5px; transition: box-shadow .15s, transform .15s;
+}
+.catblock.plain .chip, .nonecat .chip { background: #fff; border-color: #d5dce8; }
+.chip b { font-size: 12px; }
+.chip .x {
+  border: none; background: transparent; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  color: #6b7385; font-size: 16px; line-height: 1;
+}
+.chip .x:hover { background: rgba(180,35,24,.12); color: #b42318; }
+.chip.hl { box-shadow: 0 0 0 3px #2f7dd1; transform: scale(1.04); }
+.dots { display: inline-flex; gap: 3px; padding-right: 2px; }
+.dot { width: 16px; height: 16px; padding: 0; border-radius: 50%; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.dot.plain { background: #fff; box-shadow: 0 0 0 1.5px #1d2433; }
+.dot:hover { transform: scale(1.25); }
+.small { font-size: 13px; }
+.setrow { margin: 8px 0 0; font-size: 14px; }
+.setbtn { background: var(--c); color: #fff; border-color: var(--c); font-weight: 700; font-size: 13px; padding: 5px 10px; }
+.setbtn.plain { background: #fff; color: #1d2433; border-color: #1d2433; }
+
+@media (max-width: 720px) {
+  .catgrid { grid-template-columns: 1fr; }
+  .tab { flex: 1; padding: 10px 8px; font-size: 14px; }
+}

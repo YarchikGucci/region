@@ -341,4 +341,67 @@ t('пустая сохранённая строка → пустое состо�
   assert.deepStrictEqual(A.loadStateFrom(null).state, A.emptyState());
 });
 
+console.log('\nКатегории');
+t('все регионы из списков категорий есть в справочнике', () => {
+  Object.keys(A.DEFAULT_CATEGORY_LISTS).forEach(id => {
+    A.DEFAULT_CATEGORY_LISTS[id].forEach(r => assert.ok(A.isKnownRegion(r), id + ': ' + r));
+  });
+});
+t('регион не входит в две категории по умолчанию', () => {
+  const seen = {};
+  Object.keys(A.DEFAULT_CATEGORY_LISTS).forEach(id => {
+    A.DEFAULT_CATEGORY_LISTS[id].forEach(r => {
+      assert.ok(!seen[r], r + ' в ' + seen[r] + ' и ' + id);
+      seen[r] = id;
+    });
+  });
+});
+t('размеры категорий по умолчанию', () => {
+  const c = A.defaultCats();
+  assert.strictEqual(A.regionsInCategory(c, 'ubirai').length, 22);
+  assert.strictEqual(A.regionsInCategory(c, 'vyrubai').length, 18);
+  assert.strictEqual(A.regionsInCategory(c, 'min').length, 23);
+  assert.strictEqual(A.regionsInCategory(c, 'mid').length, 10);
+  assert.strictEqual(A.regionsInCategory(c, 'max').length, 9);
+  assert.deepStrictEqual(A.regionsInCategory(c, null),
+    ['Вологодская область', 'Донецкая Народная Республика', 'Запорожская область',
+     'Луганская Народная Республика', 'Севастополь', 'Херсонская область', 'Чечня']);
+});
+t('categoryOf: Омская → МАКСИМАЛКА, Тыва → УБИРАЙ, Чечня → нет', () => {
+  const c = A.defaultCats();
+  assert.strictEqual(A.categoryOf(c, 'Омская область').name, 'МАКСИМАЛКА');
+  assert.strictEqual(A.categoryOf(c, 'Тыва').name, 'УБИРАЙ');
+  assert.strictEqual(A.categoryOf(c, 'Тыва').color, null);
+  assert.strictEqual(A.categoryOf(c, 'Чечня'), null);
+});
+t('перенос региона между категориями и снятие', () => {
+  const c = A.defaultCats();
+  A.setRegionCategory(c, 'Тыва', 'max');
+  assert.strictEqual(A.categoryOf(c, 'Тыва').id, 'max');
+  assert.ok(A.regionsInCategory(c, 'ubirai').indexOf('Тыва') < 0);
+  A.setRegionCategory(c, 'Тыва', null);
+  assert.strictEqual(A.categoryOf(c, 'Тыва'), null);
+  assert.throws(() => A.setRegionCategory(c, 'Нарния', 'max'));
+  assert.throws(() => A.setRegionCategory(c, 'Тыва', 'супер'));
+});
+t('категории: экспорт → импорт без потерь, ошибки отклоняются', () => {
+  const c = A.defaultCats();
+  A.setRegionCategory(c, 'Чечня', 'mid');
+  const back = A.validateCats(JSON.parse(A.catsToJsonText(c)));
+  assert.deepStrictEqual(back, c);
+  const viaBackup = A.validateCats(JSON.parse(A.toJsonText(A.emptyState(), c)));
+  assert.deepStrictEqual(viaBackup, c);
+  assert.throws(() => A.validateCats({ map: { 'Нарния': 'max' } }));
+  assert.throws(() => A.validateCats({ map: { 'Тыва': 'xxx' } }));
+  assert.throws(() => A.validateCats({ foo: 1 }));
+  assert.ok(A.loadCatsFrom('{плохо').error);
+  assert.deepStrictEqual(A.loadCatsFrom(null).cats, A.defaultCats());
+});
+t('бэкап с категориями по-прежнему читается как статистика', () => {
+  const s = A.emptyState();
+  A.change(s, 'Омская область', 'Омск', 3);
+  const p = A.parseJsonText(A.toJsonText(s, A.defaultCats()));
+  assert.strictEqual(p.entries.length, 1);
+});
+
 console.log('\nПройдено проверок: ' + passed + (process.exitCode ? ' (есть ошибки)' : ', ошибок нет'));

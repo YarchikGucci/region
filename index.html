@@ -14,7 +14,13 @@
     </div>
   </header>
 
+  <nav class="tabs wrap" role="tablist">
+    <button class="tab active" data-tab="stats" role="tab">📊 Учёт</button>
+    <button class="tab" data-tab="cats" role="tab">🏷️ Категории регионов</button>
+  </nav>
+
   <main class="wrap">
+  <div id="tab-stats" class="tabpane">
 
     <!-- Быстрый ввод -->
     <section class="card">
@@ -45,6 +51,7 @@
       <p class="hint">Значение запишется прямо в регион, без города.</p>
       <div class="row">
         <select id="roRegion" class="grow"></select>
+        <span id="roCat" class="rocat"></span>
         <input id="roValue" class="num" type="number" value="1" step="1">
         <button id="roAdd" class="primary">Добавить</button>
       </div>
@@ -60,12 +67,16 @@
       </div>
       <div class="row wrap">
         <input id="fSearch" class="grow" placeholder="Поиск по региону или городу" autocomplete="off">
+        <select id="fCat" title="Фильтр по категории">
+          <option value="">Все категории</option>
+        </select>
         <select id="fSort">
           <option value="value">Сначала большие значения</option>
           <option value="name">По алфавиту</option>
         </select>
         <label class="check"><input type="checkbox" id="fZero"> показать регионы без данных</label>
       </div>
+      <div id="catTotals" class="cattotals"></div>
       <div id="list"></div>
     </section>
 
@@ -105,6 +116,43 @@
         <button id="clearAll" class="danger">Очистить все данные</button>
       </div>
     </section>
+
+  </div><!-- /tab-stats -->
+
+  <div id="tab-cats" class="tabpane hidden">
+    <section class="card">
+      <h2>Категории регионов</h2>
+      <p class="hint">
+        Регион может быть только в одной категории. Чтобы перенести регион, выберите его в списке «добавить» нужной категории:
+        он сам уйдёт из прежней. Крестик × убирает регион из категории.
+        Категория показывается при вводе во вкладке «Учёт» и в статистике.
+      </p>
+      <div class="row wrap">
+        <input id="catSearch" class="grow" placeholder="Найти регион: в какой он категории?" autocomplete="off">
+        <button id="catUndo" class="ghost">↶ Отменить</button>
+      </div>
+      <div id="catFound" class="preview"></div>
+    </section>
+
+    <div id="catGrid" class="catgrid"></div>
+    <div id="catUbirai"></div>
+    <div id="catNone"></div>
+
+    <section class="card">
+      <h2>Сохранение категорий</h2>
+      <p class="hint">Категории хранятся в этом браузере отдельно от статистики. Они также входят в JSON-копию на вкладке «Учёт».</p>
+      <div class="row wrap">
+        <button id="catExport" class="primary">Экспорт категорий (JSON)</button>
+        <label class="file">Импорт категорий (.json)
+          <input type="file" id="catImport" accept=".json,application/json">
+        </label>
+      </div>
+      <div class="row wrap">
+        <button id="catReset">Вернуть исходные списки</button>
+        <button id="catClear" class="danger">Очистить все категории</button>
+      </div>
+    </section>
+  </div><!-- /tab-cats -->
 
     <footer class="muted foot">Справочник: 89 субъектов РФ (включая ДНР, ЛНР, Запорожскую и Херсонскую области) и 1170 городов.</footer>
   </main>

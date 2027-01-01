@@ -306,13 +306,15 @@ function summary(state) {
 
 /* ---------- Экспорт / импорт ---------- */
 
-function toJsonText(state) {
-  return JSON.stringify({
+function toJsonText(state, cats) {
+  var out = {
     format: 'ru-region-stats',
     version: 1,
     exportedAt: new Date().toISOString(),
     state: { regions: state.regions, cities: state.cities, custom: state.custom || [] }
-  }, null, 2);
+  };
+  if (cats) out.categories = { map: cats.map };
+  return JSON.stringify(out, null, 2);
 }
 
 function csvEscape(v) {
@@ -432,6 +434,108 @@ function loadStateFrom(raw) {
   }
 }
 
+/* ---------- Категории регионов ---------- */
+
+var CATS_KEY = 'ru-region-cats-v1';
+
+// Порядок важен: так категории идут в интерфейсе. «УБИРАЙ» — без цвета, отдельный блок.
+var CATEGORIES = [
+  { id: 'max',     name: 'МАКСИМАЛКА', color: '#12a150', desc: 'Зелёная' },
+  { id: 'mid',     name: 'СРЕДНЯЯ',    color: '#f08c00', desc: 'Оранжевая' },
+  { id: 'min',     name: 'МИНИМАЛКА',  color: '#8a94a6', desc: 'Серая' },
+  { id: 'vyrubai', name: 'ВЫРУБАЙ',    color: '#e03131', desc: 'Красная' },
+  { id: 'ubirai',  name: 'УБИРАЙ',     color: null,      desc: 'Без цвета' }
+];
+
+var DEFAULT_CATEGORY_LISTS = {
+  ubirai: ['Хабаровский край', 'Приморский край', 'Калининградская область', 'Крым', 'Дагестан',
+    'Кабардино-Балкария', 'Республика Алтай', 'Бурятия', 'Камчатский край', 'Забайкальский край',
+    'Амурская область', 'Северная Осетия', 'Еврейская АО', 'Магаданская область', 'Якутия',
+    'Сахалинская область', 'Чукотский АО', 'Ненецкий АО', 'Карачаево-Черкесия', 'Калмыкия',
+    'Тыва', 'Псковская область'],
+  vyrubai: ['Карелия', 'Коми', 'Мордовия', 'Новгородская область', 'Смоленская область',
+    'Тульская область', 'Чувашия', 'Астраханская область', 'Костромская область',
+    'Мурманская область', 'Ярославская область', 'Адыгея', 'Липецкая область', 'Марий Эл',
+    'Тамбовская область', 'Тверская область', 'Ингушетия', 'Рязанская область'],
+  min: ['Иркутская область', 'Красноярский край', 'Ивановская область', 'Брянская область',
+    'Орловская область', 'Владимирская область', 'Ростовская область', 'Ставропольский край',
+    'Ульяновская область', 'Удмуртия', 'Томская область', 'Архангельская область',
+    'Кемеровская область', 'Алтайский край', 'Калужская область', 'Курская область',
+    'Ленинградская область', 'Кировская область', 'Оренбургская область', 'Пензенская область',
+    'Саратовская область', 'Хакасия', 'Курганская область'],
+  mid: ['Краснодарский край', 'Нижегородская область', 'Башкортостан', 'Татарстан',
+    'Новосибирская область', 'Самарская область', 'Пермский край', 'Воронежская область',
+    'Белгородская область', 'Волгоградская область'],
+  // Заполнено по присланному скриншоту «МАКСИМАЛКА»; можно менять во вкладке «Категории»
+  max: ['Тюменская область', 'Ханты-Мансийский АО', 'Москва', 'Московская область',
+    'Свердловская область', 'Ямало-Ненецкий АО', 'Санкт-Петербург', 'Челябинская область',
+    'Омская область']
+};
+
+function getCategory(id) {
+  for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].id === id) return CATEGORIES[i];
+  return null;
+}
+
+// cats = { map: { 'Регион': 'id категории' } } — у региона не больше одной категории
+function defaultCats() {
+  var map = {};
+  CATEGORIES.forEach(function (c) {
+    (DEFAULT_CATEGORY_LISTS[c.id] || []).forEach(function (r) { map[r] = c.id; });
+  });
+  return { map: map };
+}
+
+function emptyCats() { return { map: {} }; }
+
+function validateCats(obj) {
+  var src = obj && obj.categories ? obj.categories : obj;
+  if (!src || typeof src !== 'object' || !src.map || typeof src.map !== 'object' || Array.isArray(src.map)) {
+    throw new Error('Неверный формат категорий');
+  }
+  var map = {};
+  Object.keys(src.map).forEach(function (r) {
+    var id = src.map[r];
+    if (!isKnownRegion(r)) throw new Error('Неизвестный регион в категориях: ' + r);
+    if (!getCategory(id)) throw new Error('Неизвестная категория: ' + id);
+    map[r] = id;
+  });
+  return { map: map };
+}
+
+function categoryOf(cats, region) {
+  return (cats && cats.map && getCategory(cats.map[region])) || null;
+}
+
+// Назначает категорию (id) или снимает её (null). Регион переносится из прежней категории.
+function setRegionCategory(cats, region, id) {
+  if (!isKnownRegion(region)) throw new Error('Неизвестный регион: ' + region);
+  if (id == null || id === '') { delete cats.map[region]; return cats; }
+  if (!getCategory(id)) throw new Error('Неизвестная категория: ' + id);
+  cats.map[region] = id;
+  return cats;
+}
+
+function regionsInCategory(cats, id) {
+  return REGION_NAMES.filter(function (r) {
+    return id == null ? !cats.map[r] : cats.map[r] === id;
+  }).sort(function (a, b) { return a.localeCompare(b, 'ru'); });
+}
+
+function loadCatsFrom(raw) {
+  if (!raw) return { cats: defaultCats(), error: null };
+  try { return { cats: validateCats(JSON.parse(raw)), error: null }; }
+  catch (e) { return { cats: defaultCats(), error: e.message }; }
+}
+
+function catsToJsonText(cats) {
+  return JSON.stringify({
+    format: 'ru-region-categories', version: 1, exportedAt: new Date().toISOString(),
+    names: CATEGORIES.reduce(function (o, c) { o[c.id] = c.name; return o; }, {}),
+    categories: { map: cats.map }
+  }, null, 2);
+}
+
 /* Экспорт для тестов и интерфейса */
 var API = {
   normKey: normKey, stripPrefix: stripPrefix, parseInput: parseInput,
@@ -443,7 +547,11 @@ var API = {
   cloneState: cloneState, directValue: directValue, citiesSum: citiesSum,
   cityRecords: cityRecords, regionHasData: regionHasData, loadStateFrom: loadStateFrom,
   validateState: validateState, allCities: allCities, isKnownRegion: isKnownRegion,
-  REGION_NAMES: REGION_NAMES
+  REGION_NAMES: REGION_NAMES,
+  CATEGORIES: CATEGORIES, DEFAULT_CATEGORY_LISTS: DEFAULT_CATEGORY_LISTS, getCategory: getCategory,
+  defaultCats: defaultCats, emptyCats: emptyCats, validateCats: validateCats, categoryOf: categoryOf,
+  setRegionCategory: setRegionCategory, regionsInCategory: regionsInCategory,
+  loadCatsFrom: loadCatsFrom, catsToJsonText: catsToJsonText
 };
 
 /* =====================================================================
@@ -458,6 +566,15 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
     var pendingState = null;      // выбор варианта при неоднозначности / новом городе
     var suggestItems = [];
     var suggestIndex = -1;
+    var catHistory = [];
+    var catQuery = '';
+    var catFoundRegion = null;
+    var loadedCats = (function () {
+      var raw = null;
+      try { raw = localStorage.getItem(CATS_KEY); } catch (e) { /* нет доступа */ }
+      return loadCatsFrom(raw);
+    })();
+    var cats = loadedCats.cats;
 
     var loaded = loadStateFrom(safeGet());
     var state = loaded.state;
@@ -466,6 +583,9 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       toast('Сохранённые данные повреждены. Копия сохранена, начат новый учёт.');
       state = emptyState();
       save();
+    }
+    if (loadedCats.error) {
+      setTimeout(function () { toast('Категории повреждены, восстановлены исходные списки'); }, 50);
     }
 
     function safeGet() {
@@ -544,6 +664,7 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       var items = [];
       suggestItems = [];
       suggestIndex = -1;
+      paintCat(box, null, 'preview');
       if (p.error) {
         box.innerHTML = '<span class="muted">' + esc($('qName').value.trim() ? p.error : 'Начните вводить название: город или регион') + '</span>';
         $('suggest').classList.add('hidden');
@@ -551,12 +672,15 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       }
       var res = resolveName(state, p.name);
       if (res.type === 'region') {
-        box.innerHTML = 'Регион <b>' + esc(res.region) + '</b>: <span class="' + cls(p.value) + '">' + sign(p.value) + '</span>';
+        paintCat(box, res.region, 'preview');
+        box.innerHTML = catBadge(res.region) + ' Регион <b>' + esc(res.region) + '</b>: <span class="' + cls(p.value) + '">' + sign(p.value) + '</span>';
       } else if (res.type === 'city') {
-        box.innerHTML = 'Город <b>' + esc(res.city) + '</b> (' + esc(res.region) + '): <span class="' + cls(p.value) + '">' + sign(p.value) +
+        paintCat(box, res.region, 'preview');
+        box.innerHTML = catBadge(res.region) + ' Город <b>' + esc(res.city) + '</b> (' + esc(res.region) + '): <span class="' + cls(p.value) + '">' + sign(p.value) +
           '</span> и регион: <span class="' + cls(p.value) + '">' + sign(p.value) + '</span>';
       } else if (res.type === 'ambiguous') {
-        box.innerHTML = '<span class="muted">Такое название есть в нескольких регионах. Нажмите «Добавить» и выберите нужный вариант.</span>';
+        box.innerHTML = '<span class="muted">Такое название есть в нескольких регионах. Нажмите «Добавить» и выберите нужный вариант:</span> ' +
+          res.options.map(function (o) { return esc(o.region) + ' ' + catBadge(o.region, true); }).join(' · ');
       } else {
         box.innerHTML = '<span class="warn">«' + esc(p.name) + '» не найден в справочнике. Нажмите «Добавить», чтобы выбрать регион и создать город.</span>';
       }
@@ -580,7 +704,7 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       box.innerHTML = suggestItems.map(function (it, i) {
         return '<div class="sg' + (i === suggestIndex ? ' active' : '') + '" data-i="' + i + '">' +
           '<span>' + esc(it.kind === 'city' ? it.city : it.region) + '</span>' +
-          '<small>' + (it.kind === 'city' ? esc(it.region) : 'регион') + '</small></div>';
+          '<small>' + (it.kind === 'city' ? esc(it.region) : 'регион') + ' ' + catBadge(it.region, true) + '</small></div>';
       }).join('');
       box.classList.remove('hidden');
     }
@@ -609,6 +733,7 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       var msg = city
         ? 'Добавлено: ' + city + ' (' + region + ') ' + sign(value) + ', регион ' + region + ' ' + sign(value)
         : 'Добавлено: регион ' + region + ' ' + sign(value);
+      msg += catSuffix(region);
       return attempt(function (s) {
         change(s, region, city || null, value);
       }, msg);
@@ -645,7 +770,7 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       if (data.kind === 'ambiguous') {
         html += '<p>Найдено несколько городов с таким названием. Выберите нужный (<b>' + sign(data.value) + '</b>):</p><div class="row wrap">';
         data.options.forEach(function (o, i) {
-          html += '<button class="opt" data-pend="amb" data-i="' + i + '">' + esc(o.city) + ' — ' + esc(o.region) + '</button>';
+          html += '<button class="opt" data-pend="amb" data-i="' + i + '">' + esc(o.city) + ' — ' + esc(o.region) + ' ' + catBadge(o.region, true) + '</button>';
         });
         html += '</div>';
       } else {
@@ -656,7 +781,7 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
         if (data.suggestions.length) {
           html += '<p class="muted">Возможно, вы имели в виду:</p><div class="row wrap">';
           data.suggestions.slice(0, 6).forEach(function (s, i) {
-            html += '<button class="opt ghost" data-pend="sug" data-i="' + i + '">' + esc(s.label) + '</button>';
+            html += '<button class="opt ghost" data-pend="sug" data-i="' + i + '">' + esc(s.label) + ' ' + catBadge(s.region, true) + '</button>';
           });
           html += '</div>';
         }
@@ -830,6 +955,8 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       var q = normKey(stripPrefix($('fSearch').value));
       var sortBy = $('fSort').value;
       var showZero = $('fZero').checked;
+      var fcat = $('fCat').value;
+      renderCatTotals();
       var html = '';
       var shown = 0;
       var list = REGION_NAMES.slice();
@@ -840,6 +967,10 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       });
       list.forEach(function (r) {
         var has = regionHasData(state, r);
+        if (fcat) {
+          var rc = categoryOf(cats, r);
+          if ((rc ? rc.id : '-') !== fcat) return;
+        }
         var cities = cityRecords(state, r);
         var regionMatch = !q || normKey(r).indexOf(q) >= 0;
         var visibleCities = cities;
@@ -854,8 +985,9 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
         var direct = directValue(state, r);
         shown++;
         var isOpen = q || openRegions[r] ? ' open' : '';
-        html += '<details class="reg" data-r="' + esc(r) + '"' + isOpen + '>' +
-          '<summary><span class="rname">' + esc(r) + '</span>' +
+        var rcat = categoryOf(cats, r);
+        html += '<details class="reg' + (rcat ? (rcat.color ? ' catc' : ' catplain') : '') + '" data-r="' + esc(r) + '"' + isOpen + catStyle(rcat) + '>' +
+          '<summary><span class="rname">' + esc(r) + '</span>' + catBadge(r, true) +
           '<span class="meta">' + (cities.length ? 'городов: ' + cities.length : 'без городов') + '</span>' +
           '<span class="val ' + cls(total) + '">' + sign(total) + '</span></summary>' +
           '<div class="body">' +
@@ -928,7 +1060,7 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
     }
 
     $('exJson').addEventListener('click', function () {
-      download('regions-stats-' + dateStamp() + '.json', toJsonText(state), 'application/json');
+      download('regions-stats-' + dateStamp() + '.json', toJsonText(state, cats), 'application/json');
       toast('JSON сохранён: это полная резервная копия');
     });
     $('exCsv').addEventListener('click', function () {
@@ -947,11 +1079,19 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
           var text = String(reader.result);
           var isJson = /\.json$/i.test(f.name) || text.replace(/^\uFEFF/, '').trim().charAt(0) === '{';
           var parsed = isJson ? parseJsonText(text) : parseCsvText(text);
+          var fileCats = null;
+          if (isJson) {
+            var rawObj = JSON.parse(text.replace(/^\uFEFF/, ''));
+            if (rawObj && rawObj.categories) fileCats = validateCats(rawObj.categories);
+          }
           if (mode === 'replace' && !confirm('Текущие данные будут полностью заменены данными из файла. Продолжить?')) return;
           var next = mode === 'replace' ? emptyState() : cloneState(state);
           applyEntries(next, parsed.entries, parsed.customs);
           var cnt = parsed.entries.length;
           commit(next, (mode === 'replace' ? 'Данные заменены' : 'Данные добавлены') + ' из файла (записей: ' + cnt + ')');
+          if (fileCats && confirm('В файле есть категории регионов. Загрузить их тоже (текущие категории будут заменены)?')) {
+            commitCats(fileCats, 'Статистика и категории загружены из файла');
+          }
         } catch (err) {
           toast('Импорт не выполнен: ' + err.message);
         }
@@ -964,9 +1104,270 @@ if (typeof document !== 'undefined' && document.getElementById('qName')) {
       commit(emptyState(), 'Все данные очищены (отменить можно кнопкой «Отменить последнее»)');
     });
 
+    /* ---------- Категории: общее ---------- */
+
+    function catStyle(c) { return c && c.color ? ' style="--c:' + c.color + '"' : ''; }
+    function catBadgeOf(c) {
+      if (!c) return '<span class="cat nocat">без категории</span>';
+      return '<span class="cat' + (c.color ? '' : ' plain') + '"' + catStyle(c) + '>' + esc(c.name) + '</span>';
+    }
+    function catBadge(region, hideNone) {
+      var c = categoryOf(cats, region);
+      if (!c && hideNone) return '';
+      return catBadgeOf(c);
+    }
+    function catSuffix(region) {
+      var c = categoryOf(cats, region);
+      return c ? ' · ' + c.name : '';
+    }
+    // Подкрашивает блок под категорию региона
+    function paintCat(el, region, base) {
+      var c = region ? categoryOf(cats, region) : null;
+      el.className = base + (region ? (c ? (c.color ? ' catc' : ' catplain') : ' catnone') : '');
+      if (c && c.color) el.style.setProperty('--c', c.color); else el.style.removeProperty('--c');
+    }
+
+    function saveCats() {
+      try { localStorage.setItem(CATS_KEY, JSON.stringify(cats)); }
+      catch (e) { toast('Не удалось сохранить категории: ' + e.message); }
+    }
+
+    function commitCats(next, msg) {
+      catHistory.push(JSON.stringify(cats));
+      if (catHistory.length > MAX_HISTORY) catHistory.shift();
+      cats = next;
+      saveCats();
+      renderAllCats();
+      if (msg) toast(msg);
+    }
+
+    function cloneCats(c) { return JSON.parse(JSON.stringify(c)); }
+
+    function assignCategory(region, id) {
+      var prev = categoryOf(cats, region);
+      var next = cloneCats(cats);
+      setRegionCategory(next, region, id || null);
+      var nc = getCategory(id);
+      var msg;
+      if (!nc) msg = region + ': убран из категории ' + (prev ? prev.name : '');
+      else if (prev && prev.id !== nc.id) msg = region + ': ' + prev.name + ' → ' + nc.name;
+      else if (prev) { toast(region + ' уже в категории ' + nc.name); return; }
+      else msg = region + ' → ' + nc.name;
+      commitCats(next, msg);
+    }
+
+    function renderAllCats() {
+      renderCats();
+      renderList();
+      renderRoCat();
+      updatePreview();
+      renderCatFound();
+    }
+
+    function renderRoCat() { $('roCat').innerHTML = catBadge($('roRegion').value); }
+    $('roRegion').addEventListener('change', renderRoCat);
+
+    function fillCatFilter() {
+      var sel = $('fCat');
+      CATEGORIES.forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c.id; o.textContent = c.name;
+        sel.appendChild(o);
+      });
+      var o2 = document.createElement('option');
+      o2.value = '-'; o2.textContent = 'Без категории';
+      sel.appendChild(o2);
+    }
+    $('fCat').addEventListener('change', renderList);
+
+    function renderCatTotals() {
+      var groups = CATEGORIES.map(function (c) { return { id: c.id, cat: c, sum: 0, n: 0 }; });
+      groups.push({ id: '-', cat: null, sum: 0, n: 0 });
+      var any = false;
+      REGION_NAMES.forEach(function (r) {
+        if (!regionHasData(state, r)) return;
+        any = true;
+        var c = categoryOf(cats, r);
+        var g = groups.filter(function (x) { return x.id === (c ? c.id : '-'); })[0];
+        g.sum += state.regions[r] || 0;
+        g.n++;
+      });
+      if (!any) { $('catTotals').innerHTML = ''; return; }
+      var cur = $('fCat').value;
+      $('catTotals').innerHTML = groups.filter(function (g) { return g.n; }).map(function (g) {
+        return '<button class="ctot' + (cur === g.id ? ' on' : '') + '" data-fcat="' + g.id + '">' +
+          catBadgeOf(g.cat) + '<b class="' + cls(g.sum) + '">' + sign(g.sum) + '</b>' +
+          '<small>' + g.n + ' рег.</small></button>';
+      }).join('') + (cur ? '<button class="ghost" data-fcat="">× сбросить фильтр</button>' : '');
+    }
+    $('catTotals').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-fcat]');
+      if (!b) return;
+      var v = b.getAttribute('data-fcat');
+      $('fCat').value = $('fCat').value === v ? '' : v;
+      renderList();
+    });
+
+    /* ---------- Вкладка «Категории» ---------- */
+
+    function chipHtml(r, withDots) {
+      var v = state.regions[r] || 0;
+      var hl = isChipHit(r) ? ' hl' : '';
+      var h = '<span class="chip' + hl + '" data-r="' + esc(r) + '"><span>' + esc(r) + '</span>' +
+        (v ? '<b class="' + cls(v) + '">' + sign(v) + '</b>' : '');
+      if (withDots) {
+        h += '<span class="dots">' + CATEGORIES.map(function (c) {
+          return '<button class="dot' + (c.color ? '' : ' plain') + '"' + catStyle(c) + ' data-catset="' + c.id +
+            '" data-r="' + esc(r) + '" title="В категорию ' + esc(c.name) + '"></button>';
+        }).join('') + '</span>';
+      } else {
+        h += '<button class="x" data-catset="" data-r="' + esc(r) + '" title="Убрать из категории">×</button>';
+      }
+      return h + '</span>';
+    }
+
+    function addSelectHtml(c) {
+      var html = '<select data-catadd="' + c.id + '"><option value="">+ добавить регион…</option>';
+      REGION_NAMES.slice().sort(collator.compare).forEach(function (r) {
+        var cur = categoryOf(cats, r);
+        if (cur && cur.id === c.id) return;
+        html += '<option value="' + esc(r) + '">' + esc(r) + (cur ? '  (сейчас: ' + esc(cur.name) + ')' : '') + '</option>';
+      });
+      return html + '</select>';
+    }
+
+    function blockHtml(c) {
+      var list = regionsInCategory(cats, c.id);
+      var sum = list.reduce(function (a, r) { return a + (state.regions[r] || 0); }, 0);
+      return '<section class="card catblock' + (c.color ? '' : ' plain') + '" data-cat="' + c.id + '"' + catStyle(c) + '>' +
+        '<header><span class="cat' + (c.color ? '' : ' plain') + '"' + catStyle(c) + '>' + esc(c.name) + '</span>' +
+        '<span class="muted">' + list.length + ' рег. · ' + esc(c.desc.toLowerCase()) + '</span>' +
+        '<span class="csum ' + cls(sum) + '" title="Сумма статистики по категории">' + sign(sum) + '</span></header>' +
+        '<div class="chips">' + (list.length ? list.map(function (r) { return chipHtml(r, false); }).join('')
+          : '<span class="muted small">Пока пусто — добавьте регионы ниже.</span>') + '</div>' +
+        addSelectHtml(c) + '</section>';
+    }
+
+    function renderCats() {
+      $('catGrid').innerHTML = CATEGORIES.filter(function (c) { return c.color; }).map(blockHtml).join('');
+      $('catUbirai').innerHTML = blockHtml(getCategory('ubirai'));
+      var none = regionsInCategory(cats, null);
+      $('catNone').innerHTML = '<section class="card catblock nonecat"><header><span class="cat nocat">БЕЗ КАТЕГОРИИ</span>' +
+        '<span class="muted">' + none.length + ' рег. · цветная точка — отправить в категорию</span></header>' +
+        '<div class="chips">' + (none.length ? none.map(function (r) { return chipHtml(r, true); }).join('')
+          : '<span class="muted small">Все регионы распределены по категориям.</span>') + '</div></section>';
+    }
+
+    function renderCatFound() {
+      var box = $('catFound');
+      var txt = $('catSearch').value.trim();
+      catQuery = txt ? normKey(stripPrefix(txt)) : '';
+      catFoundRegion = null;
+      box.className = 'preview';
+      if (!txt) { box.innerHTML = ''; markChips(); return; }
+      var res = resolveName(state, txt);
+      var region = res.type === 'region' || res.type === 'city' ? res.region : null;
+      if (!region) {
+        var sg = suggest(state, catQuery, null).filter(function (x) { return x.kind === 'region'; });
+        if (sg.length === 1) region = sg[0].region;
+        else {
+          box.innerHTML = sg.length
+            ? 'Найдено: ' + sg.slice(0, 8).map(function (x) { return '<b>' + esc(x.region) + '</b> ' + catBadge(x.region); }).join(' · ')
+            : '<span class="muted">Регион не найден</span>';
+          markChips();
+          return;
+        }
+      }
+      catFoundRegion = region;
+      paintCat(box, region, 'preview');
+      box.innerHTML = (res.type === 'city' ? 'Город <b>' + esc(res.city) + '</b> → ' : '') +
+        'Регион <b>' + esc(region) + '</b> ' + catBadge(region) +
+        '<div class="row wrap setrow">Перенести в: ' + CATEGORIES.map(function (c) {
+          return '<button class="setbtn' + (c.color ? '' : ' plain') + '"' + catStyle(c) + ' data-catset="' + c.id + '" data-r="' + esc(region) + '">' + esc(c.name) + '</button>';
+        }).join('') + '<button class="ghost" data-catset="" data-r="' + esc(region) + '">убрать категорию</button></div>';
+      markChips();
+    }
+
+    function isChipHit(r) {
+      return !!catQuery && (r === catFoundRegion || normKey(r).indexOf(catQuery) >= 0);
+    }
+    function markChips() {
+      document.querySelectorAll('#tab-cats .chip').forEach(function (el) {
+        el.classList.toggle('hl', isChipHit(el.getAttribute('data-r')));
+      });
+    }
+
+    $('catSearch').addEventListener('input', renderCatFound);
+
+    $('tab-cats').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-catset]');
+      if (!b) return;
+      assignCategory(b.getAttribute('data-r'), b.getAttribute('data-catset'));
+    });
+    $('tab-cats').addEventListener('change', function (e) {
+      var sel = e.target.closest('select[data-catadd]');
+      if (!sel || !sel.value) return;
+      assignCategory(sel.value, sel.getAttribute('data-catadd'));
+    });
+
+    $('catUndo').addEventListener('click', function () {
+      if (!catHistory.length) { toast('Нечего отменять'); return; }
+      cats = JSON.parse(catHistory.pop());
+      saveCats();
+      renderAllCats();
+      toast('Последнее изменение категорий отменено');
+    });
+    $('catReset').addEventListener('click', function () {
+      if (!confirm('Вернуть исходные списки категорий? Ваши изменения в категориях будут заменены.')) return;
+      commitCats(defaultCats(), 'Исходные списки восстановлены');
+    });
+    $('catClear').addEventListener('click', function () {
+      if (!confirm('Убрать все регионы из всех категорий?')) return;
+      commitCats(emptyCats(), 'Все категории очищены (можно отменить)');
+    });
+    $('catExport').addEventListener('click', function () {
+      download('regions-categories-' + dateStamp() + '.json', catsToJsonText(cats), 'application/json');
+      toast('Категории сохранены в файл');
+    });
+    $('catImport').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var obj = JSON.parse(String(reader.result).replace(/^\uFEFF/, ''));
+          if (!obj || !obj.categories) throw new Error('в файле нет категорий');
+          var next = validateCats(obj.categories);
+          commitCats(next, 'Категории загружены из файла (регионов: ' + Object.keys(next.map).length + ')');
+        } catch (err) {
+          toast('Импорт категорий не выполнен: ' + err.message);
+        }
+      };
+      reader.readAsText(f, 'utf-8');
+    });
+
+    /* ---------- Вкладки ---------- */
+    function showTab(name) {
+      if (name !== 'cats') name = 'stats';
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.toggle('active', t.getAttribute('data-tab') === name);
+      });
+      $('tab-stats').classList.toggle('hidden', name !== 'stats');
+      $('tab-cats').classList.toggle('hidden', name !== 'cats');
+      try { window.history.replaceState(null, '', name === 'cats' ? '#cats' : location.pathname + location.search); } catch (e) { /* file:// и т. п. */ }
+    }
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); });
+    });
+
     /* ---------- Старт ---------- */
     fillRegionSelect($('roRegion'), '');
     fillRegionSelect($('cRegion'), '');
+    fillCatFilter();
     render();
+    renderCats();
+    renderRoCat();
+    showTab(location.hash === '#cats' ? 'cats' : 'stats');
   })();
 }
