@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учёт статистики по регионам России</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <h1>Учёт статистики по регионам России</h1>
+      <p class="muted">Данные хранятся только в этом браузере. Регулярно делайте экспорт (резервную копию).</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- Быстрый ввод -->
+    <section class="card">
+      <h2>Быстрый ввод</h2>
+      <p class="hint">
+        Введите город или регион и число. <b>«Омск»</b> добавит 1 городу Омск и 1 его региону.
+        <b>«Омск 3»</b>, <b>«Омск +5»</b>, <b>«Омск -2»</b> — с указанным значением.
+        Enter — добавить, стрелки — выбор из подсказок.
+      </p>
+      <div class="row">
+        <div class="grow rel">
+          <input id="qName" class="big" placeholder="Например: Омск 2  или  Омская область" autocomplete="off" spellcheck="false">
+          <div id="suggest" class="suggest hidden"></div>
+        </div>
+        <input id="qValue" class="num" type="number" value="1" step="1" title="Значение по умолчанию, если число не указано в строке">
+        <button id="qAdd" class="primary big">Добавить</button>
+      </div>
+      <div id="qPreview" class="preview"></div>
+      <div id="qPending" class="pending hidden"></div>
+      <div class="row">
+        <button id="qUndo" class="ghost">↶ Отменить последнее действие</button>
+      </div>
+    </section>
+
+    <!-- Регион без привязки -->
+    <section class="card">
+      <h2>Добавить регион без привязки к городу</h2>
+      <p class="hint">Значение запишется прямо в регион, без города.</p>
+      <div class="row">
+        <select id="roRegion" class="grow"></select>
+        <input id="roValue" class="num" type="number" value="1" step="1">
+        <button id="roAdd" class="primary">Добавить</button>
+      </div>
+    </section>
+
+    <!-- Статистика -->
+    <section class="card">
+      <h2>Статистика</h2>
+      <div class="cards">
+        <div class="stat"><span id="sTotal">0</span><small>Итого по всем регионам</small></div>
+        <div class="stat"><span id="sRegions">0</span><small>регионов с данными</small></div>
+        <div class="stat"><span id="sCities">0</span><small>городов с данными</small></div>
+      </div>
+      <div class="row wrap">
+        <input id="fSearch" class="grow" placeholder="Поиск по региону или городу" autocomplete="off">
+        <select id="fSort">
+          <option value="value">Сначала большие значения</option>
+          <option value="name">По алфавиту</option>
+        </select>
+        <label class="check"><input type="checkbox" id="fZero"> показать регионы без данных</label>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <!-- Справочник -->
+    <section class="card">
+      <h2>Справочник: добавить город вручную</h2>
+      <p class="hint">Если нужного города нет в списке, добавьте его здесь. После этого его можно вводить в быстром вводе.</p>
+      <div class="row wrap">
+        <select id="cRegion" class="grow"></select>
+        <input id="cName" class="grow" placeholder="Название города">
+        <button id="cAdd">Добавить город</button>
+      </div>
+      <div id="customList"></div>
+    </section>
+
+    <!-- Данные -->
+    <section class="card">
+      <h2>Экспорт и импорт</h2>
+      <p class="hint">
+        <b>JSON</b> — полная резервная копия, её можно загрузить обратно. <b>CSV</b> — для Excel и Google Таблиц (разделитель «;»).
+        Импорт принимает оба формата.
+      </p>
+      <div class="row wrap">
+        <button id="exJson" class="primary">Экспорт JSON (резервная копия)</button>
+        <button id="exCsv">Экспорт CSV (Excel)</button>
+      </div>
+      <div class="row wrap">
+        <label class="file">Импорт файла (.json или .csv)
+          <input type="file" id="imFile" accept=".json,.csv,application/json,text/csv">
+        </label>
+      </div>
+      <div class="row wrap">
+        <label class="check"><input type="radio" name="imMode" value="merge" checked> добавить к текущим данным</label>
+        <label class="check"><input type="radio" name="imMode" value="replace"> заменить все данные</label>
+      </div>
+      <div class="row">
+        <button id="clearAll" class="danger">Очистить все данные</button>
+      </div>
+    </section>
+
+    <footer class="muted foot">Справочник: 89 субъектов РФ (включая ДНР, ЛНР, Запорожскую и Херсонскую области) и 1170 городов.</footer>
+  </main>
+
+  <div id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7305be5dcb9f022',t:'MTc5ODc5NDI5Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7305be5dcb9f022',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
